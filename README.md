@@ -5,14 +5,9 @@ Official [Homebrew](https://brew.sh/) tap for **[CleanNest](https://github.com/n
 ## Install
 
 ```bash
-brew install --cask n9896027/tap/cleannest
-```
-
-Or in two steps:
-
-```bash
 brew tap n9896027/tap
-brew install --cask cleannest
+brew trust n9896027/tap   # Required once on Homebrew 5+
+brew install --cask n9896027/tap/cleannest
 ```
 
 ## What Gets Installed

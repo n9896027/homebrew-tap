@@ -20,7 +20,7 @@ cask "cleannest" do
     end
   end
 
-  depends_on macos: ">= :sonoma"
+  depends_on macos: :sonoma
 
   pkg "CleanNest-#{version.csv.first}-#{version.csv.second}.pkg"
   binary "#{appdir}/CleanNest.app/Contents/Helpers/cleannest"
