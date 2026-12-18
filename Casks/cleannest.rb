@@ -11,12 +11,18 @@ cask "cleannest" do
     url "https://dl.cleannest.si/releases/latest.json"
     regex(/^CleanNest[._-]v?(\d+(?:\.\d+)+)[._-](\d+)\.pkg$/i)
     strategy :json do |json, regex|
-      json["assets"]&.filter_map do |asset|
-        match = asset["name"]&.match(regex)
-        next if match.blank?
+      next [] if json["draft"] != false || json["prerelease"] != false
 
-        "#{match[1]},#{match[2]}"
-      end
+      pkgs = Array(json["assets"]).select { |asset| asset["name"].to_s.downcase.end_with?(".pkg") }
+      next [] unless pkgs.one?
+
+      asset = pkgs.first
+      match = asset["name"].match(regex)
+      next [] if match.nil? || json["tag_name"] != "v#{match[1]}"
+      next [] if asset["state"] != "uploaded"
+      next [] unless asset["digest"].to_s.match?(/\Asha256:[0-9a-f]{64}\z/)
+
+      ["#{match[1]},#{match[2]}"]
     end
   end
 
