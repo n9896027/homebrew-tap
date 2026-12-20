@@ -28,3 +28,22 @@ brew install --cask n9896027/tap/cleannest
 brew upgrade --cask n9896027/tap/cleannest
 brew uninstall --cask n9896027/tap/cleannest
 ```
+
+## Offline release check
+
+Before publishing, pass a saved release JSON document to the Cask's own
+livecheck strategy. Only one uploaded `CleanNest-X.Y.Z-BUILD.pkg` is allowed,
+alongside any non-package assets. The tag must be `vX.Y.Z`, both release flags
+must be false, and the package needs a lowercase SHA-256 digest.
+
+```bash
+ruby scripts/check_livecheck.rb < test/fixtures/release.json
+ruby test/cleannest_livecheck_test.rb
+HOMEBREW_NO_AUTO_UPDATE=1 HOMEBREW_NO_ANALYTICS=1 brew ruby test/homebrew_livecheck.rb
+```
+
+The first command prints `version,build` on success (exit 0). To track repeated
+empty checks, log the first rejection from stderr (exit 1) for each saved
+snapshot. Invalid JSON exits 2. This checks metadata only. The last command
+uses Homebrew's internal APIs and a local response fixture. Its text-mode
+`Unable to get versions` error for an unfinished upload is expected.

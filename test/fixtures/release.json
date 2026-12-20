@@ -1,0 +1,14 @@
+{
+  "tag_name": "v0.17.0",
+  "draft": false,
+  "prerelease": false,
+  "assets": [
+    {
+      "name": "CleanNest-0.17.0-80.pkg",
+      "state": "uploaded",
+      "digest": "sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
+    },
+    {"name": "CleanNest-0.17.0.zip"},
+    {"name": "SHA256SUMS"}
+  ]
+}

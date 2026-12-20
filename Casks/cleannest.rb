@@ -9,18 +9,34 @@ cask "cleannest" do
 
   livecheck do
     url "https://dl.cleannest.si/releases/latest.json"
-    regex(/^CleanNest[._-]v?(\d+(?:\.\d+)+)[._-](\d+)\.pkg$/i)
-    strategy :json do |json, regex|
-      next [] if json["draft"] != false || json["prerelease"] != false
+    regex(/\ACleanNest-(\d+\.\d+\.\d+)-(\d+)\.pkg\z/)
+    strategy :json do |json, regex, &on_rejection|
+      # The offline checker supplies a callback. Homebrew only receives the version array.
+      reject_release = lambda do |reason|
+        on_rejection&.call(reason)
+        []
+      end
+      next reject_release.call("expected release object") unless json.is_a?(Hash)
+      next reject_release.call("draft must be false") if json["draft"] != false
+      next reject_release.call("prerelease must be false") if json["prerelease"] != false
 
-      pkgs = Array(json["assets"]).select { |asset| asset["name"].to_s.downcase.end_with?(".pkg") }
-      next [] unless pkgs.one?
+      assets = json["assets"]
+      if !assets.is_a?(Array) || !assets.all?(Hash)
+        next reject_release.call("invalid assets")
+      end
+
+      pkgs = assets.select { |asset| asset["name"].to_s.downcase.end_with?(".pkg") }
+      next reject_release.call("expected one pkg, got #{pkgs.size}") unless pkgs.one?
 
       asset = pkgs.first
       match = asset["name"].match(regex)
-      next [] if match.nil? || json["tag_name"] != "v#{match[1]}"
-      next [] if asset["state"] != "uploaded"
-      next [] unless asset["digest"].to_s.match?(/\Asha256:[0-9a-f]{64}\z/)
+      next reject_release.call("invalid pkg filename") if match.nil?
+      next reject_release.call("tag mismatch") if json["tag_name"] != "v#{match[1]}"
+      next reject_release.call("state must be uploaded") if asset["state"] != "uploaded"
+      next reject_release.call("missing digest") if asset["digest"].nil?
+      unless asset["digest"].to_s.match?(/\Asha256:[0-9a-f]{64}\z/)
+        next reject_release.call("invalid lowercase sha256 digest")
+      end
 
       ["#{match[1]},#{match[2]}"]
     end
