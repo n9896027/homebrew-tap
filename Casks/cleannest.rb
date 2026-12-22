@@ -25,7 +25,14 @@ cask "cleannest" do
         next reject_release.call("invalid assets")
       end
 
-      pkgs = assets.select { |asset| asset["name"].to_s.downcase.end_with?(".pkg") }
+      valid_names = assets.all? do |asset|
+        name = asset["name"]
+        name.is_a?(String) && name.valid_encoding? && !name.strip.empty?
+      end
+      next reject_release.call("invalid assets") unless valid_names
+
+      # Count ambiguous suffixes too, but match the unmodified name below.
+      pkgs = assets.select { |asset| asset["name"].rstrip.downcase.end_with?(".pkg") }
       next reject_release.call("expected one pkg, got #{pkgs.size}") unless pkgs.one?
 
       asset = pkgs.first
@@ -33,10 +40,15 @@ cask "cleannest" do
       next reject_release.call("invalid pkg filename") if match.nil?
       next reject_release.call("tag mismatch") if json["tag_name"] != "v#{match[1]}"
       next reject_release.call("state must be uploaded") if asset["state"] != "uploaded"
-      next reject_release.call("missing digest") if asset["digest"].nil?
-      unless asset["digest"].to_s.match?(/\Asha256:[0-9a-f]{64}\z/)
+
+      digest = asset["digest"]
+      next reject_release.call("missing digest") if digest.nil?
+      if !digest.is_a?(String) || !digest.ascii_only? || !digest.match?(/\Asha256:[0-9a-f]{64}\z/)
         next reject_release.call("invalid lowercase sha256 digest")
       end
+
+      expected_url = "https://dl.cleannest.si/releases/download/v#{match[1]}/#{asset["name"]}"
+      next reject_release.call("invalid pkg download URL") if asset["browser_download_url"] != expected_url
 
       ["#{match[1]},#{match[2]}"]
     end

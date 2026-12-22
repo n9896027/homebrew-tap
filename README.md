@@ -40,9 +40,12 @@ brew uninstall --cask n9896027/tap/cleannest
 ## Offline release check
 
 Before publishing, pass a saved release JSON document to the Cask's own
-livecheck strategy. Only one uploaded `CleanNest-X.Y.Z-BUILD.pkg` is allowed,
-alongside any non-package assets. The tag must be `vX.Y.Z`, both release flags
-must be false, and the package needs a lowercase SHA-256 digest.
+livecheck strategy. Every asset needs a name. Exactly one must be an uploaded
+`CleanNest-X.Y.Z-BUILD.pkg`, with a decimal build number in the filename.
+The tag must be `vX.Y.Z`, both release flags must be false, and the package
+needs a `sha256:` prefix followed by 64 lowercase hex digits. Its
+`browser_download_url` must exactly match the Cask's download template
+`https://dl.cleannest.si/releases/download/vX.Y.Z/CleanNest-X.Y.Z-BUILD.pkg`.
 
 ```bash
 ruby scripts/check_livecheck.rb < test/fixtures/release.json

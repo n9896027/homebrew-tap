@@ -5,6 +5,7 @@
   "assets": [
     {
       "name": "CleanNest-0.17.0-80.pkg",
+      "browser_download_url": "https://dl.cleannest.si/releases/download/v0.17.0/CleanNest-0.17.0-80.pkg",
       "state": "uploaded",
       "digest": "sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
     },

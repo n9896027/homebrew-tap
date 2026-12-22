@@ -28,6 +28,17 @@ class CleanNestLivecheckTest < Minitest::Test
     assert_accepted
   end
 
+  def test_release_built_from_the_current_cask
+    cask = @check.stanzas
+    version = cask.fetch(:version)
+    release = version.split(",").first
+    @release["tag_name"] = "v#{release}"
+    @pkg["name"] = cask.fetch(:pkg)
+    @pkg["digest"] = "sha256:#{cask.fetch(:sha256)}"
+    @pkg["browser_download_url"] = cask.fetch(:url)
+    assert_equal [version], @check.versions(@release) { |reason| flunk reason }
+  end
+
   def test_no_package
     @assets.delete(@pkg)
     assert_rejected "expected one pkg, got 0"
@@ -38,6 +49,19 @@ class CleanNestLivecheckTest < Minitest::Test
     assert_rejected "expected one pkg, got 2"
     @assets[-1] = { "name" => "other.PKG", "state" => "starter" }
     assert_rejected "expected one pkg, got 2"
+    @assets.unshift(@pkg.merge("name" => "other.pKg\n"))
+    assert_rejected "expected one pkg, got 3"
+  end
+
+  def test_duplicate_packages_and_mixed_case_extensions_in_either_order
+    @assets << @pkg.dup
+    assert_rejected "expected one pkg, got 2"
+    @assets.pop
+    @assets.unshift(@pkg.merge("name" => "other.PkG"))
+    assert_rejected "expected one pkg, got 2"
+    @assets.shift
+    @pkg["name"] = "CleanNest-0.17.0-80.pKg"
+    assert_rejected "invalid pkg filename"
   end
 
   def test_upload_transition
@@ -81,6 +105,57 @@ class CleanNestLivecheckTest < Minitest::Test
     end
   end
 
+  def test_digest_requires_a_single_sha256_prefix_and_string_value
+    digest = @pkg.fetch("digest")
+    hash = digest.split(":").last
+    [hash, "sha256:#{digest}", "sha512:#{hash}", "sha256: #{hash}", "sha256:#{hash.upcase}",
+     123, [digest], { "sha256" => hash }].each do |invalid|
+      @pkg["digest"] = invalid
+      assert_rejected "invalid lowercase sha256 digest"
+    end
+  end
+
+  def test_missing_or_non_integer_filename_build
+    ["", "-", "-+80", "--80", "-8.0", "-8e1", "-80beta", "-８０", "-80 "].each do |suffix|
+      @pkg["name"] = "CleanNest-0.17.0#{suffix}.pkg"
+      assert_rejected "invalid pkg filename"
+    end
+  end
+
+  def test_new_build_with_matching_download_url
+    @pkg["name"] = "CleanNest-0.17.0-101.pkg"
+    @pkg["browser_download_url"] = "https://dl.cleannest.si/releases/download/v0.17.0/#{@pkg["name"]}"
+    assert_equal ["0.17.0,101"], @check.versions(@release) { |reason| flunk reason }
+  end
+
+  def test_missing_or_malformed_download_url
+    @pkg.delete("browser_download_url")
+    assert_rejected "invalid pkg download URL"
+    [nil, "", false, [], {}].each do |invalid|
+      @pkg["browser_download_url"] = invalid
+      assert_rejected "invalid pkg download URL"
+    end
+  end
+
+  def test_download_origin_must_be_exact
+    url = @pkg.fetch("browser_download_url")
+    %w[http://dl.cleannest.si https://cleannest.si https://dl.cleannest.si.example.org
+       https://dl.cleannest.si@example.org https://example.org@dl.cleannest.si
+       https://dl.cleannest.si:8080 //dl.cleannest.si].each do |origin|
+      @pkg["browser_download_url"] = url.sub("https://dl.cleannest.si", origin)
+      assert_rejected "invalid pkg download URL"
+    end
+  end
+
+  def test_download_path_must_match_tag_and_filename
+    url = @pkg.fetch("browser_download_url")
+    [url.sub("v0.17.0", "v0.16.0"), url.sub("-80.pkg", "-81.pkg"), url.sub(".pkg", ".PKG"),
+     url.sub("download/", "download/../"), "#{url}?redirect=1", "#{url}#other", "#{url}\n"].each do |invalid|
+      @pkg["browser_download_url"] = invalid
+      assert_rejected "invalid pkg download URL"
+    end
+  end
+
   def test_filename_must_match_download_template_exactly
     %W[cleannest-0.17.0-80.pkg CleanNest-0.17.0-80.PKG CleanNest-v0.17.0-80.pkg
        CleanNest_0.17.0_80.pkg CleanNest.0.17.0.80.pkg CleanNest-0.17-80.pkg
@@ -94,7 +169,7 @@ class CleanNestLivecheckTest < Minitest::Test
   def test_tag_mismatch
     @release.delete("tag_name")
     assert_rejected "tag mismatch"
-    %w[v0.16.0 0.17.0 V0.17.0].each do |tag|
+    [nil, 17, "v0.16.0", "0.17.0", "V0.17.0", "v0.17.0\n", "v0.17.0-80"].each do |tag|
       @release["tag_name"] = tag
       assert_rejected "tag mismatch"
     end
@@ -104,6 +179,12 @@ class CleanNestLivecheckTest < Minitest::Test
     assert_rejected "expected release object", []
     [nil, {}, [@pkg, nil], [@pkg, "other.pkg"]].each do |assets|
       assert_rejected "invalid assets", @release.merge("assets" => assets)
+    end
+  end
+
+  def test_malformed_asset_cannot_hide_alongside_a_valid_package
+    [{}, { "name" => nil }, { "name" => [] }, { "name" => 42 }, { "name" => " " }].each do |invalid|
+      assert_rejected "invalid assets", @release.merge("assets" => [@pkg, invalid])
     end
   end
 end

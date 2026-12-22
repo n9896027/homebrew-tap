@@ -28,7 +28,15 @@ accepted = matches.call
 puts "uploaded matches=#{accepted.inspect}"
 raise "valid candidate missing" if accepted != ["0.17.0,80"]
 
-release.fetch("assets").first["state"] = "starter"
+pkg = release.fetch("assets").first
+download = pkg.fetch("browser_download_url")
+pkg["browser_download_url"] = download.sub("dl.cleannest.si", "dl.cleannest.si.example.org")
+off_domain = matches.call
+puts "off-domain matches=#{off_domain.inspect}"
+raise "unexpected download origin accepted" unless off_domain.empty?
+
+pkg["browser_download_url"] = download
+pkg["state"] = "starter"
 rejected = matches.call
 puts "starter matches=#{rejected.inspect}"
 raise "unfinished candidate accepted" unless rejected.empty?
