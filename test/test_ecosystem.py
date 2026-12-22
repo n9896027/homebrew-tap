@@ -205,6 +205,24 @@ def test_checks_both_prerendered_and_public_sets(repos):
     rejected(repos, relative, 3)
 
 
+def test_pre_bump_with_only_prerendered_docs(tmp_path):
+    root = make_triplet(tmp_path, "0.18.1", "82", preview=True)
+    # The site keeps the source manifest in public/ but generates the guides in dist/.
+    for path in ["llms.txt"] + [route + ".md" for route in ROUTES]:
+        target = root / "site/dist" / path
+        target.parent.mkdir(parents=True, exist_ok=True)
+        (root / "site/public" / path).rename(target)
+    output = run(root, PRE)
+    assert "dist  llms.txt + 10 Markdown  telemetry=preview" in output
+
+
+def test_stale_rendered_manifest_cannot_hide_behind_current_source(repos):
+    rendered = "site/dist/releases/latest.json"
+    write(repos, rendered, (repos / LATEST).read_text())
+    line = replace(repos, rendered, SHA, ZIP_SHA)
+    rejected(repos, rendered, line, PRE)
+
+
 @pytest.mark.parametrize("relative,old,new", [
     (INFO, "0.19.0", "0.18.1"),
     (INFO, ">83<", ">82<"),

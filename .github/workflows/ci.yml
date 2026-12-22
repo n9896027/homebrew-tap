@@ -1,0 +1,57 @@
+name: Offline contracts
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  contracts:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+
+      - name: Prepare isolated test tools
+        run: |
+          set -euo pipefail
+          python3 --version
+          ruby --version
+          python3 -m venv "$RUNNER_TEMP/venv"
+          "$RUNNER_TEMP/venv/bin/python" -m pip install --only-binary=:all: pytest==8.4.2
+          gem install --install-dir "$RUNNER_TEMP/gems" --no-document minitest --version 5.25.4
+
+      - name: Check portable ecosystem contracts
+        env:
+          PYTEST_DISABLE_PLUGIN_AUTOLOAD: "1"
+        run: |
+          set -euo pipefail
+          log="$RUNNER_TEMP/pytest.log"
+          "$RUNNER_TEMP/venv/bin/python" -B -m pytest -q --color=no -p no:cacheprovider test/test_ecosystem.py | tee "$log"
+          summary=$(tail -n 1 "$log")
+          clean='^([0-9]+) passed in [0-9]+\.[0-9]+s( \([0-9:]+\))?$'
+          if ! [[ "$summary" =~ $clean ]] || (( BASH_REMATCH[1] < 166 )); then
+            echo "Expected at least 166 passing tests and no other outcomes." >&2
+            exit 1
+          fi
+
+      - name: Check the Cask and livecheck strategy
+        run: |
+          set -euo pipefail
+          export GEM_HOME="$RUNNER_TEMP/gems"
+          ruby -c Casks/cleannest.rb
+          log="$RUNNER_TEMP/minitest.log"
+          ruby -I. -e 'Dir["test/**/*_test.rb"].sort.each { |file| require file }' | tee "$log"
+          summary=$(tail -n 1 "$log")
+          clean='^([0-9]+) runs, ([0-9]+) assertions, 0 failures, 0 errors, 0 skips$'
+          if ! [[ "$summary" =~ $clean ]] || (( BASH_REMATCH[1] < 27 || BASH_REMATCH[2] < 338 )); then
+            echo "Expected at least 27 runs and 338 assertions with no failures, errors or skips." >&2
+            exit 1
+          fi
