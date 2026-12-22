@@ -58,3 +58,60 @@ empty checks, log the first rejection from stderr (exit 1) for each saved
 snapshot. Invalid JSON exits 2. This checks metadata only. The last command
 uses Homebrew's internal APIs and a local response fixture. Its text-mode
 `Unable to get versions` error for an unfinished upload is expected.
+
+## Offline three-repository release gate
+
+Run `scripts/check_ecosystem.py` with Python 3.9 or newer. It uses only the
+standard library and reads local files. Point it at the app and site checkouts
+and run it from this tap. Use `--tap-root PATH` to inspect another tap snapshot.
+
+```bash
+export CLEANNEST_ROOT=/path/to/CleanNest
+export CLEANNEST_SITE_ROOT=/path/to/cleannest-site
+python3 -I -B scripts/check_ecosystem.py --mode pre-bump
+```
+
+Use `--app-root PATH` and `--site-root PATH` to override the exported locations.
+
+**Pre-bump** uses the site's official `release` object as the current reference.
+All published values must agree, even while development still carries the
+previous release. The telemetry preview follows that download version. It
+switches to released copy at 0.19.0.
+
+**Release-tag** requires independent inputs from the intended release. Supply
+the version without a leading `v`, the positive decimal build and the final
+installer's 64-character lowercase SHA-256. For example, with these values
+already set in your shell, run
+
+```bash
+python3 -I -B scripts/check_ecosystem.py --mode release-tag "$VERSION" \
+  --build "$BUILD" --sha256 "$PKG_SHA256"
+```
+
+Both modes check the app and helper plists, installer and package matcher,
+cache and thermal recovery paths, the site's package and ZIP metadata,
+checksums, local GitHub-format `public/releases/latest.json`, Cask download
+and livecheck templates, and the uninstall and zap declarations. The app's
+plists carry version and build. The installer digest is compared across the
+site, manifest, docs, checksum list, tap and any supplied release pin.
+
+The site must already have rendered `llms.txt` and all ten English and Chinese
+Markdown files. The site's prerenderer writes them to `dist/`. A copy in
+`public/` is also supported. Each detected set must be complete and current.
+The gate does not build the site, execute repository code, fetch GitHub
+metadata, or verify package bytes, signing or notarization. It expects the
+current source declaration formats, including the flat literal `release`
+object. Update the checks and fixtures together if these formats change.
+
+Exit 0 means the local contracts agree. Exit 1 prints a `file:line` difference
+table. Missing declarations point to their containing block or line 1.
+Invalid arguments exit 2.
+
+For regression tests, use an environment with pytest already installed.
+The first command uses disposable checkouts. The second also checks the real
+worktrees specified above and fails if the required inputs are absent.
+
+```bash
+python3 -B -m pytest -p no:cacheprovider -q test/test_ecosystem.py
+python3 -B -m pytest -p no:cacheprovider -q test/test_ecosystem.py test/real_ecosystem.py
+```
