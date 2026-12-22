@@ -24,6 +24,14 @@ brew install --cask n9896027/tap/cleannest
 
 ## Upgrade & Uninstall
 
+If you use fan control, turn it off in CleanNest and confirm that every fan
+has returned to automatic mode before quitting normally. If you cannot
+confirm this, keep CleanNest installed. The privileged helper
+`com.zone.cleannest.thermal-helper` uses a recovery journal to return control
+to AppleSMC after a crash. Never force-stop the helper or delete its journal.
+For complete removal, [contact CleanNest support](https://github.com/n9896027/CleanNest/issues)
+for help unregistering the helper **before** removing the app.
+
 ```bash
 brew upgrade --cask n9896027/tap/cleannest
 brew uninstall --cask n9896027/tap/cleannest
@@ -38,7 +46,7 @@ must be false, and the package needs a lowercase SHA-256 digest.
 
 ```bash
 ruby scripts/check_livecheck.rb < test/fixtures/release.json
-ruby test/cleannest_livecheck_test.rb
+ruby -I. -e 'Dir["test/**/*_test.rb"].sort.each { |file| require file }'
 HOMEBREW_NO_AUTO_UPDATE=1 HOMEBREW_NO_ANALYTICS=1 brew ruby test/homebrew_livecheck.rb
 ```
 

@@ -6,7 +6,10 @@ require "json"
 # Capture the real strategy without loading Homebrew or fetching the live URL.
 # Only the local, trusted Cask is Ruby code. stdin is always parsed as JSON.
 class CleanNestLivecheck
+  attr_reader :stanzas
+
   def initialize
+    @stanzas = {}
     path = File.expand_path("../Casks/cleannest.rb", __dir__)
     instance_eval(File.read(path), path)
     raise "expected a two-argument JSON livecheck strategy" if @regex.nil? || @strategy&.arity != 2
@@ -25,7 +28,10 @@ class CleanNestLivecheck
   end
 
   def livecheck
+    @in_livecheck = true
     yield
+  ensure
+    @in_livecheck = false
   end
 
   def regex(pattern)
@@ -49,12 +55,28 @@ class CleanNestLivecheck
   end
 
   def version(value = nil)
-    @version = Version.new(Parts.new(value.split(","))) if value
-    @version
+    return @version unless value
+
+    record(:version, value)
+    @version = Version.new(Parts.new(value.split(",")))
   end
 
-  [:sha256, :url, :name, :desc, :homepage, :depends_on, :pkg, :binary, :appdir, :uninstall, :zap].each do |stanza|
-    define_method(stanza) { |*| nil }
+  def appdir
+    "/Example Apps"
+  end
+
+  def url(value)
+    record(@in_livecheck ? :livecheck_url : :url, value)
+  end
+
+  def record(stanza, value)
+    raise "duplicate #{stanza}" if @stanzas.key?(stanza)
+
+    @stanzas[stanza] = value
+  end
+
+  [:sha256, :name, :desc, :homepage, :depends_on, :pkg, :binary, :uninstall, :zap, :caveats].each do |stanza|
+    define_method(stanza) { |value| record(stanza, value) }
   end
 end
 

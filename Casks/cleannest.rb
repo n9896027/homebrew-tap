@@ -55,8 +55,23 @@ cask "cleannest" do
 
   zap trash: [
     "~/Library/Application Support/CleanNest",
+    "~/Library/Caches/CleanNest",
     "~/Library/Caches/com.zone.cleannest",
     "~/Library/Preferences/com.zone.cleannest.plist",
     "~/Library/Saved Application State/com.zone.cleannest.savedState",
   ]
+
+  caveats <<~EOS
+    If you use fan control, turn it off in CleanNest before upgrading or
+    uninstalling. Confirm that all fans are back in automatic mode, then
+    quit CleanNest normally. If unsure, leave CleanNest installed.
+
+    The privileged helper com.zone.cleannest.thermal-helper uses a
+    recovery journal to return fan control to AppleSMC automatically
+    after a crash. Do not force-stop the helper or delete its journal.
+
+    For complete removal, ask CleanNest support to help you unregister
+    the helper before uninstalling the app.
+    https://github.com/n9896027/CleanNest/issues
+  EOS
 end
