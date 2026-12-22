@@ -82,7 +82,10 @@ end
 
 if $PROGRAM_NAME == __FILE__
   begin
-    release = JSON.parse($stdin.read)
+    input = $stdin.read.force_encoding(Encoding::UTF_8)
+    raise JSON::ParserError unless input.valid_encoding?
+
+    release = JSON.parse(input)
   rescue JSON::ParserError
     warn "livecheck: invalid JSON"
     exit 2
