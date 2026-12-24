@@ -1,6 +1,6 @@
 cask "cleannest" do
-  version "0.19.2,85"
-  sha256 "504cb0f26a52f202fa838b8ebe7958d894db73d4ab85416acac1c1b557e8523a"
+  version "0.20.0,86"
+  sha256 "ca8c67d90904c64d15e085fa47bdbc4753ea403b8ad2c5aa3c7f533f23ff3d3d"
 
   url "https://dl.cleannest.si/releases/download/v#{version.csv.first}/CleanNest-#{version.csv.first}-#{version.csv.second}.pkg"
   name "CleanNest"
